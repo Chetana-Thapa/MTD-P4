@@ -1,0 +1,4 @@
+TrafficLabelling/*.csv
+TrafficLabelling/botnet_detector/__pycache__/
+TrafficLabelling/botnet_detector/*.pyc
+TrafficLabelling/botnet_detector/.venv/

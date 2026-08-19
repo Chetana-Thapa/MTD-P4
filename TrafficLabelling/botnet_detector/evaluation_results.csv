@@ -1,0 +1,2 @@
+Dataset,Split,Train Rows,Test Rows,Test Bot,Test BENIGN,TP,FP,FN,TN,Detection,Precision,F1,FPR
+Friday-WorkingHours-Morning,80/20 Test,152825,38208,394,37814,391,0,3,37814,99.24,100.0,99.62,0.0
