@@ -1,90 +1,272 @@
+import os
+import numpy as np
 import pandas as pd
+
 from detector import detect_bot
 
 
-FILE_NAME = '../Friday-WorkingHours-Morning.pcap_ISCX.csv'
-OUTPUT_FILE = 'evaluation_results.csv'
+# --------------------------------------------------
+# Dataset path
+# Change this path on your friend's Windows computer
+# Example:
+# DATASET = r"D:\CIC-IDS2017\Friday-WorkingHours-Morning.pcap_ISCX.csv"
+# --------------------------------------------------
+
+DATASET = r"C:\PATH\TO\Friday-WorkingHours-Morning.pcap_ISCX.csv"
 
 
-df = pd.read_csv(FILE_NAME)
-df.columns = df.columns.str.strip()
+# --------------------------------------------------
+# Output file
+# --------------------------------------------------
 
-# Separate Bot and BENIGN
-bot = df[df['Label'] == 'Bot'].sample(frac=1, random_state=42)
-benign = df[df['Label'] == 'BENIGN'].sample(frac=1, random_state=42)
-
-# 80/20 split
-bot_cut = int(len(bot) * 0.8)
-benign_cut = int(len(benign) * 0.8)
-
-train = pd.concat([
-    bot.iloc[:bot_cut],
-    benign.iloc[:benign_cut]
-]).sample(frac=1, random_state=42)
-
-test = pd.concat([
-    bot.iloc[bot_cut:],
-    benign.iloc[benign_cut:]
-]).sample(frac=1, random_state=42)
-
-# Run final detector on unseen test data
-pred = detect_bot(test)
-
-actual_bot = test['Label'] == 'Bot'
-actual_benign = test['Label'] == 'BENIGN'
-
-# Confusion matrix
-TP = int((pred & actual_bot).sum())
-FP = int((pred & actual_benign).sum())
-FN = int(((~pred) & actual_bot).sum())
-TN = int(((~pred) & actual_benign).sum())
-
-# Metrics
-precision = TP / (TP + FP) if TP + FP else 0
-recall = TP / (TP + FN) if TP + FN else 0
-f1 = (
-    2 * precision * recall / (precision + recall)
-    if precision + recall else 0
+OUTPUT_FILE = os.path.join(
+    os.path.dirname(__file__),
+    "evaluation_results.csv"
 )
-fpr = FP / (FP + TN) if FP + TN else 0
 
-# Create result table
-results = pd.DataFrame([{
-    'Dataset': 'Friday-WorkingHours-Morning',
-    'Split': '80/20 Test',
-    'Train Rows': len(train),
-    'Test Rows': len(test),
-    'Test Bot': int(actual_bot.sum()),
-    'Test BENIGN': int(actual_benign.sum()),
-    'TP': TP,
-    'FP': FP,
-    'FN': FN,
-    'TN': TN,
-    'Detection': round(recall * 100, 2),
-    'Precision': round(precision * 100, 2),
-    'F1': round(f1 * 100, 2),
-    'FPR': round(fpr * 100, 2)
-}])
 
-# Save CSV
-results.to_csv(OUTPUT_FILE, index=False)
+# --------------------------------------------------
+# Clean dataset
+# --------------------------------------------------
 
-# Display results
-print()
-print('==============================')
-print('80/20 TRAIN-TEST EVALUATION')
-print('==============================')
+def clean_dataframe(df):
 
-print('TP:', TP)
-print('FP:', FP)
-print('FN:', FN)
-print('TN:', TN)
+    # Remove spaces around column names
+    df.columns = df.columns.str.strip()
 
-print()
-print('Detection:', round(recall * 100, 2), '%')
-print('Precision:', round(precision * 100, 2), '%')
-print('F1:', round(f1 * 100, 2), '%')
-print('FPR:', round(fpr * 100, 2), '%')
+    # Replace infinite values
+    df.replace(
+        [np.inf, -np.inf],
+        np.nan,
+        inplace=True
+    )
 
-print()
-print('Results saved to:', OUTPUT_FILE)
+    # Remove rows containing missing values
+    df.dropna(inplace=True)
+
+    return df
+
+
+# --------------------------------------------------
+# Main evaluation
+# --------------------------------------------------
+
+def main():
+
+    print("========================================")
+    print("PRIMARY CIC-IDS2017 BOTNET EVALUATION")
+    print("========================================")
+
+    print("Dataset:")
+    print(DATASET)
+
+    if not os.path.exists(DATASET):
+        print()
+        print("ERROR: Dataset not found.")
+        print("Change the DATASET path in evaluate.py")
+        return
+
+    print()
+    print("Loading dataset...")
+
+    df = pd.read_csv(DATASET)
+
+    print("Original rows:", len(df))
+
+    df = clean_dataframe(df)
+
+    print("Rows after cleaning:", len(df))
+
+    if "Label" not in df.columns:
+        print("ERROR: Label column not found.")
+        print("Available columns:")
+        print(df.columns.tolist())
+        return
+
+    # Clean labels
+    df["Label"] = df["Label"].astype(str).str.strip()
+
+    print()
+    print("Labels found:")
+    print(df["Label"].value_counts())
+
+    # --------------------------------------------------
+    # Keep only Bot and BENIGN traffic
+    # --------------------------------------------------
+
+    evaluation_df = df[
+        df["Label"].isin(["Bot", "BENIGN"])
+    ].copy()
+
+    print()
+    print("Selected Bot + BENIGN flows:")
+    print(len(evaluation_df))
+
+    print(evaluation_df["Label"].value_counts())
+
+    if len(evaluation_df) == 0:
+        print("No Bot/BENIGN flows found.")
+        return
+
+    # --------------------------------------------------
+    # Run detector
+    # --------------------------------------------------
+
+    print()
+    print("Running detector...")
+
+    predictions = detect_bot(evaluation_df)
+
+    evaluation_df["Prediction"] = predictions.astype(bool)
+
+    evaluation_df["ActualBot"] = (
+        evaluation_df["Label"] == "Bot"
+    )
+
+    # --------------------------------------------------
+    # Confusion matrix
+    # --------------------------------------------------
+
+    tp = (
+        (evaluation_df["ActualBot"] == True)
+        &
+        (evaluation_df["Prediction"] == True)
+    ).sum()
+
+    tn = (
+        (evaluation_df["ActualBot"] == False)
+        &
+        (evaluation_df["Prediction"] == False)
+    ).sum()
+
+    fp = (
+        (evaluation_df["ActualBot"] == False)
+        &
+        (evaluation_df["Prediction"] == True)
+    ).sum()
+
+    fn = (
+        (evaluation_df["ActualBot"] == True)
+        &
+        (evaluation_df["Prediction"] == False)
+    ).sum()
+
+    total = tp + tn + fp + fn
+
+    # --------------------------------------------------
+    # Metrics
+    # --------------------------------------------------
+
+    accuracy = (
+        (tp + tn) / total
+        if total > 0
+        else 0
+    )
+
+    precision = (
+        tp / (tp + fp)
+        if (tp + fp) > 0
+        else 0
+    )
+
+    recall = (
+        tp / (tp + fn)
+        if (tp + fn) > 0
+        else 0
+    )
+
+    f1 = (
+        2 * precision * recall / (precision + recall)
+        if (precision + recall) > 0
+        else 0
+    )
+
+    false_positive_rate = (
+        fp / (fp + tn)
+        if (fp + tn) > 0
+        else 0
+    )
+
+    # --------------------------------------------------
+    # Print results
+    # --------------------------------------------------
+
+    print()
+    print("========================================")
+    print("RESULTS")
+    print("========================================")
+
+    print("True Positive :", tp)
+    print("True Negative :", tn)
+    print("False Positive:", fp)
+    print("False Negative:", fn)
+
+    print()
+    print(
+        "Accuracy           : {:.4f}%".format(
+            accuracy * 100
+        )
+    )
+
+    print(
+        "Precision          : {:.4f}%".format(
+            precision * 100
+        )
+    )
+
+    print(
+        "Recall             : {:.4f}%".format(
+            recall * 100
+        )
+    )
+
+    print(
+        "F1 Score           : {:.4f}%".format(
+            f1 * 100
+        )
+    )
+
+    print(
+        "False Positive Rate: {:.4f}%".format(
+            false_positive_rate * 100
+        )
+    )
+
+    # --------------------------------------------------
+    # Save summary
+    # --------------------------------------------------
+
+    results = pd.DataFrame(
+        [
+            {
+                "Dataset": os.path.basename(DATASET),
+                "Total": total,
+                "TP": tp,
+                "TN": tn,
+                "FP": fp,
+                "FN": fn,
+                "Accuracy": accuracy,
+                "Precision": precision,
+                "Recall": recall,
+                "F1": f1,
+                "FalsePositiveRate": false_positive_rate
+            }
+        ]
+    )
+
+    results.to_csv(
+        OUTPUT_FILE,
+        index=False
+    )
+
+    print()
+    print("Results saved to:")
+    print(OUTPUT_FILE)
+
+
+# --------------------------------------------------
+# Start
+# --------------------------------------------------
+
+if __name__ == "__main__":
+    main()

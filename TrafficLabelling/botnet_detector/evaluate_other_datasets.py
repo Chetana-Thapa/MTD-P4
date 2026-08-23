@@ -1,221 +1,280 @@
+import os
+import numpy as np
 import pandas as pd
+
 from detector import detect_bot
 
 
-datasets = [
-    (
-        '../Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv',
-        'DDoS'
-    ),
-    (
-        '../Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv',
-        'PortScan'
-    ),
-    (
-        '../Tuesday-WorkingHours.pcap_ISCX.csv',
-        'Tuesday'
-    ),
-    (
-        '../Wednesday-workingHours.pcap_ISCX.csv',
-        'Wednesday'
-    ),
-    (
-        '../Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv',
-        'Infiltration'
-    ),
-    (
-        '../Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv',
-        'Web Attacks'
-    )
+# --------------------------------------------------
+# Dataset folder
+# Change this path on your friend's Windows computer
+# Example:
+# DATASET_DIR = r"D:\CIC-IDS2017"
+# --------------------------------------------------
+
+DATASET_DIR = r"C:\PATH\TO\CIC-IDS2017"
+
+
+# --------------------------------------------------
+# Output
+# --------------------------------------------------
+
+OUTPUT_FILE = os.path.join(
+    os.path.dirname(__file__),
+    "cross_dataset_results.csv"
+)
+
+
+# --------------------------------------------------
+# CIC-IDS2017 files
+# --------------------------------------------------
+
+DATASETS = [
+    "Monday-WorkingHours.pcap_ISCX.csv",
+    "Tuesday-WorkingHours.pcap_ISCX.csv",
+    "Wednesday-workingHours.pcap_ISCX.csv",
+    "Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv",
+    "Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv",
+    "Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv",
+    "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv"
 ]
 
 
-results = []
+# --------------------------------------------------
+# Clean dataframe
+# --------------------------------------------------
+
+def clean_dataframe(df):
+
+    df.columns = df.columns.str.strip()
+
+    df.replace(
+        [np.inf, -np.inf],
+        np.nan,
+        inplace=True
+    )
+
+    df.dropna(inplace=True)
+
+    return df
 
 
-for file_name, dataset_name in datasets:
+# --------------------------------------------------
+# Evaluate one dataset
+# --------------------------------------------------
+
+def evaluate_dataset(dataset_path):
 
     print()
-    print("==============================")
-    print(dataset_name.upper())
-    print("==============================")
+    print("----------------------------------------")
+    print("Dataset:", os.path.basename(dataset_path))
+    print("----------------------------------------")
 
-    try:
-        df = pd.read_csv(
-            file_name,
-            low_memory=False,
-            encoding='latin1'
+    if not os.path.exists(dataset_path):
+        print("Dataset not found.")
+        return None
+
+    df = pd.read_csv(dataset_path)
+
+    print("Original rows:", len(df))
+
+    df = clean_dataframe(df)
+
+    print("Rows after cleaning:", len(df))
+
+    if "Label" not in df.columns:
+        print("Label column not found.")
+        return None
+
+    df["Label"] = df["Label"].astype(str).str.strip()
+
+    print()
+    print("Labels:")
+    print(df["Label"].value_counts().head(20))
+
+    # --------------------------------------------------
+    # Any non-BENIGN label is considered attack traffic
+    # --------------------------------------------------
+
+    df["ActualAttack"] = (
+        df["Label"] != "BENIGN"
+    )
+
+    # Run detector
+    predictions = detect_bot(df)
+
+    df["Prediction"] = predictions.astype(bool)
+
+    # --------------------------------------------------
+    # Confusion matrix
+    # --------------------------------------------------
+
+    tp = (
+        (df["ActualAttack"] == True)
+        &
+        (df["Prediction"] == True)
+    ).sum()
+
+    tn = (
+        (df["ActualAttack"] == False)
+        &
+        (df["Prediction"] == False)
+    ).sum()
+
+    fp = (
+        (df["ActualAttack"] == False)
+        &
+        (df["Prediction"] == True)
+    ).sum()
+
+    fn = (
+        (df["ActualAttack"] == True)
+        &
+        (df["Prediction"] == False)
+    ).sum()
+
+    total = tp + tn + fp + fn
+
+    # --------------------------------------------------
+    # Metrics
+    # --------------------------------------------------
+
+    accuracy = (
+        (tp + tn) / total
+        if total > 0
+        else 0
+    )
+
+    precision = (
+        tp / (tp + fp)
+        if (tp + fp) > 0
+        else 0
+    )
+
+    recall = (
+        tp / (tp + fn)
+        if (tp + fn) > 0
+        else 0
+    )
+
+    f1 = (
+        2 * precision * recall / (precision + recall)
+        if (precision + recall) > 0
+        else 0
+    )
+
+    fpr = (
+        fp / (fp + tn)
+        if (fp + tn) > 0
+        else 0
+    )
+
+    # --------------------------------------------------
+    # Print result
+    # --------------------------------------------------
+
+    print()
+    print("TP:", tp)
+    print("TN:", tn)
+    print("FP:", fp)
+    print("FN:", fn)
+
+    print(
+        "Accuracy : {:.2f}%".format(
+            accuracy * 100
+        )
+    )
+
+    print(
+        "Precision: {:.2f}%".format(
+            precision * 100
+        )
+    )
+
+    print(
+        "Recall   : {:.2f}%".format(
+            recall * 100
+        )
+    )
+
+    print(
+        "F1 Score : {:.2f}%".format(
+            f1 * 100
+        )
+    )
+
+    print(
+        "FPR      : {:.2f}%".format(
+            fpr * 100
+        )
+    )
+
+    return {
+        "Dataset": os.path.basename(dataset_path),
+        "Rows": total,
+        "TP": tp,
+        "TN": tn,
+        "FP": fp,
+        "FN": fn,
+        "Accuracy": accuracy,
+        "Precision": precision,
+        "Recall": recall,
+        "F1": f1,
+        "FalsePositiveRate": fpr
+    }
+
+
+# --------------------------------------------------
+# Main
+# --------------------------------------------------
+
+def main():
+
+    print("========================================")
+    print("CIC-IDS2017 CROSS-DATASET EVALUATION")
+    print("========================================")
+
+    results = []
+
+    for filename in DATASETS:
+
+        dataset_path = os.path.join(
+            DATASET_DIR,
+            filename
         )
 
-        df.columns = df.columns.str.strip()
-
-        # Numeric features
-        p = pd.to_numeric(
-            df['Destination Port'], errors='coerce'
+        result = evaluate_dataset(
+            dataset_path
         )
 
-        sp = pd.to_numeric(
-            df['Source Port'], errors='coerce'
-        )
+        if result is not None:
+            results.append(result)
 
-        s = pd.to_numeric(
-            df['Average Packet Size'], errors='coerce'
-        )
-
-        fw = pd.to_numeric(
-            df['Total Fwd Packets'], errors='coerce'
-        )
-
-        bw = pd.to_numeric(
-            df['Total Backward Packets'], errors='coerce'
-        )
-
-        d = pd.to_numeric(
-            df['Flow Duration'], errors='coerce'
-        )
-
-        fl = pd.to_numeric(
-            df['Total Length of Fwd Packets'],
-            errors='coerce'
-        )
-
-        bl = pd.to_numeric(
-            df['Total Length of Bwd Packets'],
-            errors='coerce'
-        )
-
-        # ==============================
-        # R1
-        # ==============================
-
-        r1 = (
-            (p == 8080) &
-            (s <= 200) &
-            (fw <= 10) &
-            (bw <= 10) &
-            (d >= 10000)
-        )
-
-        # ==============================
-        # R2c
-        # ==============================
-
-        r2c = (
-            (fw == 1) &
-            (bw == 1) &
-            (fl == 6) &
-            (bl == 6) &
-            (s == 9) &
-            (d <= 100) &
-            (sp == 8080)
-        )
-
-        # ==============================
-        # R3
-        # ==============================
-
-        r3 = (
-            (p == 8080) &
-            (fw >= 15) &
-            (bw >= 15) &
-            (s >= 250) &
-            (d >= 65000)
-        )
-
-        # ==============================
-        # R4
-        # ==============================
-
-        r4 = (
-            (p == 8080) &
-            (fw == 1) &
-            (bw == 1) &
-            (fl == 6) &
-            (bl == 6) &
-            (s == 9)
-        )
-
-        # Final detector
-        pred = detect_bot(df)
-
-        benign = df['Label'] == 'BENIGN'
-        attack = ~benign
-
-        total = len(df)
-        benign_count = benign.sum()
-        attack_count = attack.sum()
-
-        flagged = pred.sum()
-
-        benign_flagged = (
-            pred & benign
-        ).sum()
-
-        attack_flagged = (
-            pred & attack
-        ).sum()
-
-        print("Total rows:", total)
-        print("BENIGN:", benign_count)
-        print("Attack:", attack_count)
-
+    if len(results) == 0:
         print()
-        print("Rule flags:")
-        print("R1:", r1.sum())
-        print("R2c:", r2c.sum())
-        print("R3:", r3.sum())
-        print("R4:", r4.sum())
+        print("No datasets were evaluated.")
+        print("Check DATASET_DIR and filenames.")
+        return
 
-        print()
-        print("Total flagged:", flagged)
-        print("BENIGN flagged:", benign_flagged)
-        print("Attack flagged:", attack_flagged)
+    results_df = pd.DataFrame(results)
 
-        print()
-        print("Attack types flagged:")
+    results_df.to_csv(
+        OUTPUT_FILE,
+        index=False
+    )
 
-        flagged_attacks = df.loc[
-            pred & attack,
-            'Label'
-        ].value_counts()
+    print()
+    print("========================================")
+    print("FINISHED")
+    print("========================================")
 
-        if len(flagged_attacks) == 0:
-            print("None")
-        else:
-            print(flagged_attacks)
-
-        # Save result
-        results.append({
-            'Dataset': dataset_name,
-            'Total Rows': total,
-            'BENIGN': benign_count,
-            'Attack': attack_count,
-            'R1': r1.sum(),
-            'R2c': r2c.sum(),
-            'R3': r3.sum(),
-            'R4': r4.sum(),
-            'Total Flagged': flagged,
-            'BENIGN Flagged': benign_flagged,
-            'Attack Flagged': attack_flagged
-        })
-
-    except Exception as e:
-        print("ERROR:", e)
+    print("Results saved to:")
+    print(OUTPUT_FILE)
 
 
-# ==============================
-# Save results
-# ==============================
+# --------------------------------------------------
+# Start
+# --------------------------------------------------
 
-results_df = pd.DataFrame(results)
-
-results_df.to_csv(
-    'cross_dataset_results.csv',
-    index=False
-)
-
-print()
-print("==============================")
-print("RESULTS SAVED")
-print("==============================")
-print("cross_dataset_results.csv")
+if __name__ == "__main__":
+    main()
