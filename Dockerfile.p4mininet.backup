@@ -1,0 +1,71 @@
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && \
+    apt-get install -y \
+        git \
+        ca-certificates \
+        curl \
+        wget \
+        build-essential \
+        autoconf \
+        automake \
+        libtool \
+        libtool-bin \
+        pkg-config \
+        cmake \
+        flex \
+        bison \
+        make \
+        gcc \
+        g++ \
+        python3 \
+        python3-pip \
+        python3-dev \
+        python3-setuptools \
+        python3-six \
+        mininet \
+        openvswitch-switch \
+        iproute2 \
+        iputils-ping \
+        net-tools \
+        tcpdump \
+        libpcap-dev \
+        libssl-dev \
+        libboost-dev \
+        libboost-system-dev \
+        libboost-thread-dev \
+        libboost-program-options-dev \
+        libboost-filesystem-dev \
+        libboost-iostreams-dev \
+        libboost-container-dev \
+        libjudy-dev \
+        libnanomsg-dev \
+        libthrift-dev \
+        thrift-compiler \
+        libgmp-dev \
+        libxxhash-dev \
+        libjsoncpp-dev \
+        protobuf-compiler \
+        libprotobuf-dev \
+        libevent-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /opt
+
+RUN git clone --depth 1 https://github.com/p4lang/behavioral-model.git bmv2
+
+WORKDIR /opt/bmv2
+
+RUN ./autogen.sh && \
+    ./configure --with-thrift --without-pi && \
+    make -j"$(nproc)" && \
+    make install && \
+    ldconfig
+
+ENV PATH="/usr/local/bin:${PATH}"
+
+WORKDIR /MTD-P4
+
+CMD ["/bin/bash"]

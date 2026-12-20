@@ -4,7 +4,7 @@
       "name" : "scalars_0",
       "id" : 0,
       "fields" : [
-        ["userMetadata.dummy", 1, false],
+        ["metadata.dummy", 1, false],
         ["_padding_0", 7, false]
       ]
     },
@@ -95,15 +95,51 @@
   "header_union_stacks" : [],
   "field_lists" : [],
   "errors" : [
-    ["NoError", 1],
-    ["PacketTooShort", 2],
-    ["NoMatch", 3],
-    ["StackOutOfBounds", 4],
-    ["HeaderTooShort", 5],
-    ["ParserTimeout", 6],
-    ["ParserInvalidArgument", 7]
+    ["NoError", 0],
+    ["PacketTooShort", 1],
+    ["NoMatch", 2],
+    ["StackOutOfBounds", 3],
+    ["HeaderTooShort", 4],
+    ["ParserTimeout", 5],
+    ["ParserInvalidArgument", 6]
   ],
-  "enums" : [],
+  "enums" : [
+    {
+      "name" : "CounterType",
+      "entries" : [
+        ["packets", 0],
+        ["bytes", 1],
+        ["packets_and_bytes", 2]
+      ]
+    },
+    {
+      "name" : "MeterType",
+      "entries" : [
+        ["packets", 0],
+        ["bytes", 1]
+      ]
+    },
+    {
+      "name" : "HashAlgorithm",
+      "entries" : [
+        ["crc32", 0],
+        ["crc32_custom", 1],
+        ["crc16", 2],
+        ["crc16_custom", 3],
+        ["random", 4],
+        ["identity", 5],
+        ["csum16", 6],
+        ["xor16", 7]
+      ]
+    },
+    {
+      "name" : "CloneType",
+      "entries" : [
+        ["I2E", 0],
+        ["E2E", 1]
+      ]
+    }
+  ],
   "parsers" : [
     {
       "name" : "parser",
@@ -178,8 +214,8 @@
       "name" : "deparser",
       "id" : 0,
       "source_info" : {
-        "filename" : "mtd.p4",
-        "line" : 98,
+        "filename" : "build/mtd_test.p4i",
+        "line" : 954,
         "column" : 8,
         "source_fragment" : "MyDeparser"
       },
@@ -190,65 +226,7 @@
   "meter_arrays" : [],
   "counter_arrays" : [],
   "register_arrays" : [],
-  "calculations" : [
-    {
-      "name" : "calc",
-      "id" : 0,
-      "source_info" : {
-        "filename" : "mtd.p4",
-        "line" : 77,
-        "column" : 8,
-        "source_fragment" : "update_checksum( ..."
-      },
-      "algo" : "csum16",
-      "input" : [
-        {
-          "type" : "field",
-          "value" : ["ipv4", "version"]
-        },
-        {
-          "type" : "field",
-          "value" : ["ipv4", "ihl"]
-        },
-        {
-          "type" : "field",
-          "value" : ["ipv4", "diffserv"]
-        },
-        {
-          "type" : "field",
-          "value" : ["ipv4", "totalLen"]
-        },
-        {
-          "type" : "field",
-          "value" : ["ipv4", "identification"]
-        },
-        {
-          "type" : "field",
-          "value" : ["ipv4", "flags"]
-        },
-        {
-          "type" : "field",
-          "value" : ["ipv4", "fragOffset"]
-        },
-        {
-          "type" : "field",
-          "value" : ["ipv4", "ttl"]
-        },
-        {
-          "type" : "field",
-          "value" : ["ipv4", "protocol"]
-        },
-        {
-          "type" : "field",
-          "value" : ["ipv4", "srcAddr"]
-        },
-        {
-          "type" : "field",
-          "value" : ["ipv4", "dstAddr"]
-        }
-      ]
-    }
-  ],
+  "calculations" : [],
   "learn_lists" : [],
   "actions" : [
     {
@@ -271,8 +249,8 @@
             }
           ],
           "source_info" : {
-            "filename" : "mtd.p4",
-            "line" : 39,
+            "filename" : "build/mtd_test.p4i",
+            "line" : 915,
             "column" : 8,
             "source_fragment" : "mark_to_drop(standard_metadata)"
           }
@@ -293,8 +271,8 @@
             }
           ],
           "source_info" : {
-            "filename" : "mtd.p4",
-            "line" : 39,
+            "filename" : "build/mtd_test.p4i",
+            "line" : 915,
             "column" : 8,
             "source_fragment" : "mark_to_drop(standard_metadata)"
           }
@@ -324,52 +302,10 @@
             }
           ],
           "source_info" : {
-            "filename" : "mtd.p4",
-            "line" : 43,
+            "filename" : "build/mtd_test.p4i",
+            "line" : 919,
             "column" : 8,
             "source_fragment" : "standard_metadata.egress_spec = port"
-          }
-        },
-        {
-          "op" : "assign",
-          "parameters" : [
-            {
-              "type" : "field",
-              "value" : ["ipv4", "ttl"]
-            },
-            {
-              "type" : "expression",
-              "value" : {
-                "type" : "expression",
-                "value" : {
-                  "op" : "&",
-                  "left" : {
-                    "type" : "expression",
-                    "value" : {
-                      "op" : "+",
-                      "left" : {
-                        "type" : "field",
-                        "value" : ["ipv4", "ttl"]
-                      },
-                      "right" : {
-                        "type" : "hexstr",
-                        "value" : "0xff"
-                      }
-                    }
-                  },
-                  "right" : {
-                    "type" : "hexstr",
-                    "value" : "0xff"
-                  }
-                }
-              }
-            }
-          ],
-          "source_info" : {
-            "filename" : "mtd.p4",
-            "line" : 44,
-            "column" : 8,
-            "source_fragment" : "hdr.ipv4.ttl = hdr.ipv4.ttl - 1"
           }
         }
       ]
@@ -380,8 +316,8 @@
       "name" : "ingress",
       "id" : 0,
       "source_info" : {
-        "filename" : "mtd.p4",
-        "line" : 34,
+        "filename" : "build/mtd_test.p4i",
+        "line" : 910,
         "column" : 8,
         "source_fragment" : "MyIngress"
       },
@@ -391,8 +327,8 @@
           "name" : "MyIngress.ipv4_lpm",
           "id" : 0,
           "source_info" : {
-            "filename" : "mtd.p4",
-            "line" : 47,
+            "filename" : "build/mtd_test.p4i",
+            "line" : 922,
             "column" : 10,
             "source_fragment" : "ipv4_lpm"
           },
@@ -429,8 +365,8 @@
           "name" : "tbl_drop",
           "id" : 1,
           "source_info" : {
-            "filename" : "mtd.p4",
-            "line" : 64,
+            "filename" : "build/mtd_test.p4i",
+            "line" : 939,
             "column" : 12,
             "source_fragment" : "drop()"
           },
@@ -461,8 +397,8 @@
           "name" : "node_2",
           "id" : 0,
           "source_info" : {
-            "filename" : "mtd.p4",
-            "line" : 61,
+            "filename" : "build/mtd_test.p4i",
+            "line" : 936,
             "column" : 12,
             "source_fragment" : "hdr.ipv4.isValid()"
           },
@@ -486,8 +422,8 @@
       "name" : "egress",
       "id" : 1,
       "source_info" : {
-        "filename" : "mtd.p4",
-        "line" : 69,
+        "filename" : "build/mtd_test.p4i",
+        "line" : 944,
         "column" : 8,
         "source_fragment" : "MyEgress"
       },
@@ -497,34 +433,7 @@
       "conditionals" : []
     }
   ],
-  "checksums" : [
-    {
-      "name" : "cksum",
-      "id" : 0,
-      "source_info" : {
-        "filename" : "mtd.p4",
-        "line" : 77,
-        "column" : 8,
-        "source_fragment" : "update_checksum( ..."
-      },
-      "target" : ["ipv4", "hdrChecksum"],
-      "type" : "generic",
-      "calculation" : "calc",
-      "verify" : false,
-      "update" : true,
-      "if_cond" : {
-        "type" : "expression",
-        "value" : {
-          "op" : "d2b",
-          "left" : null,
-          "right" : {
-            "type" : "field",
-            "value" : ["ipv4", "$valid$"]
-          }
-        }
-      }
-    }
-  ],
+  "checksums" : [],
   "force_arith" : [],
   "extern_instances" : [],
   "field_aliases" : [
@@ -565,7 +474,7 @@
       ["standard_metadata", "priority"]
     ]
   ],
-  "program" : "mtd.p4",
+  "program" : "build/mtd_test.p4i",
   "__meta__" : {
     "version" : [2, 23],
     "compiler" : "https://github.com/p4lang/p4c"
