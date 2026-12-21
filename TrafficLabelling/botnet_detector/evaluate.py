@@ -12,7 +12,11 @@ from detector import detect_bot
 # DATASET = r"D:\CIC-IDS2017\Friday-WorkingHours-Morning.pcap_ISCX.csv"
 # --------------------------------------------------
 
-DATASET = r"C:\PATH\TO\Friday-WorkingHours-Morning.pcap_ISCX.csv"
+DATASET = os.path.join(
+    os.path.dirname(__file__),
+    "..",
+    "Friday-WorkingHours-Morning.pcap_ISCX.csv"
+)
 
 
 # --------------------------------------------------

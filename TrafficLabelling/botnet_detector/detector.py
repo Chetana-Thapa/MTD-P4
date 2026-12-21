@@ -1,20 +1,31 @@
+
 import pandas as pd
 
 
 def detect_bot(df):
-
+    df = df.copy()
     df.columns = df.columns.str.strip()
 
     p = pd.to_numeric(df['Destination Port'], errors='coerce')
-    sp = pd.to_numeric(df['Source Port'], errors='coerce')
     s = pd.to_numeric(df['Average Packet Size'], errors='coerce')
     fw = pd.to_numeric(df['Total Fwd Packets'], errors='coerce')
     bw = pd.to_numeric(df['Total Backward Packets'], errors='coerce')
     d = pd.to_numeric(df['Flow Duration'], errors='coerce')
-    fl = pd.to_numeric(df['Total Length of Fwd Packets'], errors='coerce')
-    bl = pd.to_numeric(df['Total Length of Bwd Packets'], errors='coerce')
+    fl = pd.to_numeric(
+        df['Total Length of Fwd Packets'], errors='coerce'
+    )
+    bl = pd.to_numeric(
+        df['Total Length of Bwd Packets'], errors='coerce'
+    )
 
-    # R1
+    forward_window = pd.to_numeric(
+        df['Init_Win_bytes_forward'], errors='coerce'
+    )
+    backward_window = pd.to_numeric(
+        df['Init_Win_bytes_backward'], errors='coerce'
+    )
+
+    # Rule 1
     r1 = (
         (p == 8080) &
         (s <= 200) &
@@ -23,18 +34,22 @@ def detect_bot(df):
         (d >= 10000)
     )
 
-    # R2c
+    # Rule 2c - Updated conditions
     r2c = (
         (fw == 1) &
         (bw == 1) &
         (fl == 6) &
         (bl == 6) &
         (s == 9) &
+        (d >= 0) &
         (d <= 100) &
-        (sp == 8080)
+        (
+            (forward_window == 237) |
+            (backward_window == 16393)
+        )
     )
 
-    # R3
+    # Rule 3
     r3 = (
         (p == 8080) &
         (fw >= 15) &
@@ -43,7 +58,7 @@ def detect_bot(df):
         (d >= 65000)
     )
 
-    # R4
+    # Rule 4
     r4 = (
         (p == 8080) &
         (fw == 1) &
@@ -53,4 +68,6 @@ def detect_bot(df):
         (s == 9)
     )
 
-    return r1 | r2c | r3 | r4
+    predictions = r1 | r2c | r3 | r4
+
+    return predictions.fillna(False)

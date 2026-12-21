@@ -1,2 +1,2 @@
-Dataset,Split,Train Rows,Test Rows,Test Bot,Test BENIGN,TP,FP,FN,TN,Detection,Precision,F1,FPR
-Friday-WorkingHours-Morning,80/20 Test,152825,38208,394,37814,391,0,3,37814,99.24,100.0,99.62,0.0
+Dataset,Total,TP,TN,FP,FN,Accuracy,Precision,Recall,F1,FalsePositiveRate
+Friday-WorkingHours-Morning.pcap_ISCX.csv,190911,1882,188924,31,74,0.999450005499945,0.9837950862519603,0.9621676891615542,0.9728612044455932,0.0001640602259797306

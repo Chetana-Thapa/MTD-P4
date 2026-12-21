@@ -1,0 +1,83 @@
+# Botnet Detection Rule Verification Report
+
+## 1. Dataset Information
+
+**Dataset:** Friday-WorkingHours-Morning.pcap_ISCX.csv
+
+The dataset contains network traffic records used to evaluate the rule-based botnet detection system.
+
+- Total cleaned records: 190,911
+- Traffic categories: BENIGN and Bot
+
+## 2. Detection Methodology
+
+The system uses four rule-based detection rules to identify suspicious botnet traffic.
+
+- Rule 1: Identifies traffic based on destination port, average packet size, packet counts and flow duration.
+- Rule 2c: Identifies specific traffic patterns using packet counts, packet lengths, average packet size, flow duration and TCP window values.
+- Rule 3: Identifies traffic using destination port, packet counts, average packet size and flow duration.
+- Rule 4: Identifies traffic using destination port, forward and backward packet counts, packet lengths and average packet size.
+
+The combined prediction is positive when at least one of the four rules identifies a flow as suspicious.
+
+## 3. Performance Evaluation
+
+The evaluation produced the following results:
+
+| Metric | Result |
+|---|---:|
+| Total records | 190,911 |
+| True Positive | 1,882 |
+| True Negative | 188,924 |
+| False Positive | 31 |
+| False Negative | 74 |
+| Accuracy | 99.9450% |
+| Precision | 98.3795% |
+| Recall | 96.2168% |
+| F1-score | 97.2861% |
+| False Positive Rate | 0.0164% |
+
+## 4. Result and Limitation
+
+The evaluation shows that the four detection rules identified 1,882 bot traffic records and correctly classified 188,924 benign records.
+
+The evaluation was performed using the Friday morning dataset that was also used during rule development. Therefore, these results demonstrate performance on the development dataset and do not establish independent validation or generalization to unseen datasets.
+## 5. Sample Traffic Testing
+
+Two sample files containing 20 records each were prepared from the original dataset.
+
+**Normal Traffic Sample**
+- Total records: 20
+- Detected as Bot: 0
+
+**Bot Traffic Sample**
+- Total records: 20
+- Detected as Bot: 18
+- Not detected as Bot: 2
+
+The detector identified all 20 normal records as non-bot and identified 18 out of 20 bot records as bot traffic in this sample test.
+
+This is a small sample-level test and should not be treated as independent validation.
+## 6. Individual Detection Rule Verification
+
+Each detection rule was evaluated individually using the cleaned CIC-IDS2017 dataset.
+
+| Rule | Total Matching Records | Actual Bot Detected | BENIGN Flagged |
+|---|---:|---:|---:|
+| Rule 1 | 1178 | 1178 | 0 |
+| Rule 2c | 666 | 635 | 31 |
+| Rule 3 | 44 | 44 | 0 |
+| Rule 4 | 25 | 25 | 0 |
+| Combined Unique Results | 1913 | 1882 | 31 |
+
+### Observations
+
+- Rule 1 identified 1178 Bot records without flagging BENIGN records.
+- Rule 2c identified 635 Bot records and flagged 31 BENIGN records.
+- Rule 3 identified 44 Bot records without flagging BENIGN records.
+- Rule 4 identified 25 Bot records without flagging BENIGN records.
+- The combined detector identified 1882 unique Bot records.
+
+All 31 false-positive records in the combined evaluation were associated with Rule 2c.
+
+The individual rule matching counts add up to 1913, equal to the combined unique detection count in this evaluation, indicating that no record matched multiple rules in this dataset.

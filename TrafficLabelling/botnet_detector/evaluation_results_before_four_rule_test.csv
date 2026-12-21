@@ -1,0 +1,2 @@
+Dataset,Total,TP,TN,FP,FN,Accuracy,Precision,Recall,F1,FalsePositiveRate
+Friday-WorkingHours-Morning.pcap_ISCX.csv,190911,1247,188955,0,709,0.9962862276139144,1.0,0.6375255623721882,0.7786450202934749,0.0

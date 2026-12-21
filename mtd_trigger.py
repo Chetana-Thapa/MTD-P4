@@ -1,128 +1,140 @@
+
 import os
 import sys
 import subprocess
 import pandas as pd
 
 
-# --------------------------------------------------
-# Import existing bot detector
-# --------------------------------------------------
+# ==========================================
+# PATH CONFIGURATION
+# ==========================================
+
+PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 DETECTOR_DIR = os.path.join(
-    os.path.dirname(__file__),
+    PROJECT_DIR,
     "TrafficLabelling",
     "botnet_detector"
 )
+
+DATASET = os.path.join(
+    PROJECT_DIR,
+    "TrafficLabelling",
+    "Friday-WorkingHours-Morning.pcap_ISCX.csv"
+)
+
+CONTROLLER = os.path.join(
+    PROJECT_DIR,
+    "controller.py"
+)
+
+
+# ==========================================
+# IMPORT BOTNET DETECTOR
+# ==========================================
 
 sys.path.insert(0, DETECTOR_DIR)
 
 from detector import detect_bot
 
 
-# --------------------------------------------------
-# Dataset path
-# Change this path on your friend's Windows computer
-# Example:
-# DATASET = r"D:\CIC-IDS2017\Friday-WorkingHours-Morning.pcap_ISCX.csv"
-# --------------------------------------------------
-
-DATASET = r"C:\PATH\TO\Friday-WorkingHours-Morning.pcap_ISCX.csv"
-
-
-# --------------------------------------------------
-# Controller path
-# --------------------------------------------------
-
-CONTROLLER = os.path.join(
-    os.path.dirname(__file__),
-    "controller.py"
-)
-
-
-# --------------------------------------------------
-# Trigger controller
-# --------------------------------------------------
+# ==========================================
+# TRIGGER MTD CONTROLLER
+# ==========================================
 
 def trigger_mtd():
 
-    print()
-    print("======================================")
+    print("\n======================================")
     print("BOTNET DETECTED")
     print("======================================")
 
     print("Triggering MTD controller...")
 
+    if not os.path.exists(CONTROLLER):
+        print("ERROR: controller.py not found.")
+        return False
+
     result = subprocess.run(
         [sys.executable, CONTROLLER],
-        universal_newlines=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE
+        capture_output=True,
+        text=True
     )
 
     if result.stdout:
         print(result.stdout)
 
     if result.stderr:
+        print("Controller error:")
         print(result.stderr)
 
     if result.returncode == 0:
-        print("MTD successfully triggered.")
-    else:
-        print("MTD controller failed.")
+        print("MTD controller executed successfully.")
+        return True
+
+    print("MTD controller execution failed.")
+    return False
 
 
-# --------------------------------------------------
-# Main
-# --------------------------------------------------
+# ==========================================
+# MAIN DETECTION FUNCTION
+# ==========================================
 
 def main():
 
-    print("Loading traffic dataset...")
+    print("\n======================================")
+    print("BOTNET DETECTION AND MTD SYSTEM")
+    print("======================================")
 
+    # Check dataset
     if not os.path.exists(DATASET):
-        print("Dataset not found:")
+        print("ERROR: Dataset not found:")
         print(DATASET)
-        print()
-        print("Change the DATASET path in mtd_trigger.py")
         return
 
-    # Read dataset
+    print("\nLoading CIC-IDS2017 dataset...")
+
     df = pd.read_csv(DATASET)
 
-    # Remove spaces around column names
     df.columns = df.columns.str.strip()
 
-    print("Total flows: {}".format(len(df)))
+    print("Total flows:", len(df))
 
-    # Check flows one by one
-    for index, row in df.iterrows():
+    # Run all four detection rules together
+    print("\nRunning botnet detector...")
 
-        flow = pd.DataFrame([row])
+    predictions = detect_bot(df)
 
-        # Run bot detector
-        prediction = detect_bot(flow)
+    bot_count = int(predictions.sum())
+    benign_count = len(predictions) - bot_count
 
-        detected = bool(prediction.iloc[0])
+    print("\n======================================")
+    print("DETECTION SUMMARY")
+    print("======================================")
 
-        print(
-            "Flow {}: {}".format(
-                index,
-                "BOT DETECTED" if detected else "BENIGN"
-            )
-        )
+    print("Total flows:", len(df))
+    print("Bot flows detected:", bot_count)
+    print("Flows not flagged:", benign_count)
 
-        # Trigger MTD after first bot detection
-        if detected:
+    # Trigger MTD only when a Bot flow is detected
+    if bot_count > 0:
 
-            trigger_mtd()
+        print("\nSuspicious traffic detected.")
 
-            # Trigger only once
-            break
+        trigger_mtd()
+
+    else:
+
+        print("\nNo Bot traffic detected.")
+        print("MTD controller will not be triggered.")
+
+    print("\n======================================")
+    print("SYSTEM EXECUTION COMPLETED")
+    print("======================================")
 
 
-# --------------------------------------------------
-# Start program
-# --------------------------------------------------
+# ==========================================
+# PROGRAM ENTRY POINT
+# ==========================================
 
 if __name__ == "__main__":
     main()
