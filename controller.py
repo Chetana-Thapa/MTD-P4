@@ -1,36 +1,46 @@
 import subprocess
+import sys
+import time
 
+THRIFT_PORT = 9090
+TABLE = "MyIngress.ipv4_lpm"
+HOST1 = "10.0.0.1/32"
+HOST2 = "10.0.0.2/32"
 
-def run_command(thrift_port, command):
-    process = subprocess.run(
-        ["simple_switch_CLI", "--thrift-port", str(thrift_port)],
+def run_cli(command):
+    result = subprocess.run(
+        ["simple_switch_CLI", "--thrift-port", str(THRIFT_PORT)],
         input=command + "\n",
         text=True,
         capture_output=True
     )
 
-    print(process.stdout)
+    output = result.stdout + result.stderr
+    print(output)
 
-    if process.stderr:
-        print(process.stderr)
+    if result.returncode != 0 or "Invalid table operation" in output:
+        raise RuntimeError("Switch command failed")
 
+def switch_path(path):
+    if path == "A":
+        port = 2
+    elif path == "B":
+        port = 3
+    else:
+        raise ValueError("Path must be A or B")
 
-def switch_to_path_b():
-    print("=== MTD: Switching traffic to Path B ===")
+    print(f"=== Switching to Path {path} ===")
+    start = time.perf_counter()
 
-    # s1: h2 traffic changes from s2 (port 2) to s3 (port 3)
-    run_command(
-        9090,
-        "table_delete MyIngress.ipv4_lpm 0"
-    )
+    run_cli(f"table_clear {TABLE}")
+    run_cli(f"table_add {TABLE} MyIngress.ipv4_forward {HOST2} => {port}")
+    run_cli(f"table_add {TABLE} MyIngress.ipv4_forward {HOST1} => 1")
 
-    run_command(
-        9090,
-        "table_add MyIngress.ipv4_lpm MyIngress.ipv4_forward 10.0.0.2/32 => 3"
-    )
+    elapsed_ms = (time.perf_counter() - start) * 1000
 
-    print("=== Path switched to B ===")
-
+    print(f"=== Path {path} successfully installed ===")
+    print(f"Controller execution time: {elapsed_ms:.3f} ms")
 
 if __name__ == "__main__":
-    switch_to_path_b()
+    target = sys.argv[1].upper() if len(sys.argv) > 1 else "B"
+    switch_path(target)
