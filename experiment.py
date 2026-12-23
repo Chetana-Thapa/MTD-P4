@@ -4,7 +4,7 @@ import time
 from datetime import datetime
 
 TRIALS = 10
-OUTPUT_FILE = "/work/mtd_results.csv"
+OUTPUT_FILE = "/MTD-P4/mtd_results.csv"
 results = []
 current_path = "B"
 
@@ -12,7 +12,7 @@ for trial in range(1, TRIALS + 1):
     target_path = "A" if current_path == "B" else "B"
     print(f"Trial {trial}: {current_path} -> {target_path}")
     start = time.perf_counter()
-    process = subprocess.run(["python3", "/work/controller.py", target_path], capture_output=True, text=True)
+    process = subprocess.run(["python3", "/MTD-P4/controller.py", target_path], capture_output=True, text=True)
     elapsed_ms = (time.perf_counter() - start) * 1000
     print(process.stdout)
     if process.returncode != 0:
