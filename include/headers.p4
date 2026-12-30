@@ -1,14 +1,12 @@
 #ifndef __HEADERS_P4__
 #define __HEADERS_P4__
 
-/* Ethernet header */
 header ethernet_t {
     bit<48> dstAddr;
     bit<48> srcAddr;
     bit<16> etherType;
 }
 
-/* IPv4 header */
 header ipv4_t {
     bit<4>  version;
     bit<4>  ihl;
@@ -24,13 +22,27 @@ header ipv4_t {
     bit<32> dstAddr;
 }
 
+header tcp_t {
+    bit<16> srcPort;
+    bit<16> dstPort;
+    bit<32> seqNo;
+    bit<32> ackNo;
+    bit<4>  dataOffset;
+    bit<4>  reserved;
+    bit<8>  flags;
+    bit<16> window;
+    bit<16> checksum;
+    bit<16> urgentPtr;
+}
+
 struct headers {
     ethernet_t ethernet;
-    ipv4_t     ipv4;
+    ipv4_t ipv4;
+    tcp_t tcp;
 }
 
 struct metadata {
-    bit<1> dummy;
+    bit<1> redirected;
 }
 
-#endif /* __HEADERS_P4__ */
+#endif

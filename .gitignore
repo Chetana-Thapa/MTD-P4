@@ -2,3 +2,11 @@ TrafficLabelling/*.csv
 TrafficLabelling/botnet_detector/__pycache__/
 TrafficLabelling/botnet_detector/*.pyc
 TrafficLabelling/botnet_detector/.venv/
+# Person 1 generated files
+__pycache__/
+*.pyc
+build/mtd_compile_test.json
+build/mtd_rebuild.json
+build/mtd_redirect.json
+person1_results/**/*.log
+person1_results/**/*.json

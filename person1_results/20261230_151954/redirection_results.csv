@@ -1,0 +1,11 @@
+trial,redirected_source_port,normal_source_port,installation_time_ms,cowrie_banner_received,cowrie_log_verified,normal_traffic_forwarded,rules_removed,status,error
+1,25001,25101,533.806,True,True,True,True,SUCCESS,
+2,25002,25102,476.261,True,True,True,True,SUCCESS,
+3,25003,25103,325.169,True,True,True,True,SUCCESS,
+4,25004,25104,359.516,True,True,True,True,SUCCESS,
+5,25005,25105,329.854,True,True,True,True,SUCCESS,
+6,25006,25106,318.735,True,True,True,True,SUCCESS,
+7,25007,25107,328.450,True,True,True,True,SUCCESS,
+8,25008,25108,336.349,True,True,True,True,SUCCESS,
+9,25009,25109,410.658,True,True,True,True,SUCCESS,
+10,25010,25110,373.415,True,True,True,True,SUCCESS,

@@ -1,4 +1,5 @@
 from time import sleep
+from honeypot_setup import configure_honeypot, stop_honeypot
 
 from mininet.net import Mininet
 from mininet.cli import CLI
@@ -88,23 +89,30 @@ class MTDTopo(Topo):
             mac="00:00:00:00:00:02"
         )
 
+        h3 = self.addHost(
+            "h3",
+            ip="10.0.0.3/24",
+            mac="00:00:00:00:00:03"
+        )
+
         self.addLink(h1, s1)
         self.addLink(s1, s2)
         self.addLink(s1, s3)
         self.addLink(s2, s4)
         self.addLink(s3, s4)
         self.addLink(s4, h2)
+        self.addLink(s1, h3, port1=4, port2=0)
 
 
 def push_rule(thrift_port, rule):
+    from controller import run_cli
 
-    cmd = f'simple_switch_CLI --thrift-port {thrift_port}'
+    output = run_cli(rule, thrift_port)
 
-    output = MTDTopo.net.getNodeByName(
-        f"s{thrift_port - 9089}"
-    ).cmd(
-        f'echo "{rule}" | {cmd}'
-    )
+    if "Entry has been added with handle" not in output:
+        raise RuntimeError(
+            f"Rule installation failed on switch {thrift_port}: {output}"
+        )
 
     print(output)
 
@@ -120,83 +128,77 @@ if __name__ == "__main__":
 
     MTDTopo.net = net
 
-    net.start()
+    try:
+        net.start()
 
-    sleep(2)
+        sleep(2)
 
-    # Static ARP
-    h1 = net.get("h1")
-    h2 = net.get("h2")
+        # Static ARP
+        h1 = net.get("h1")
+        h2 = net.get("h2")
+        h3 = net.get("h3")
 
-    h1.cmd(
-        "arp -s 10.0.0.2 00:00:00:00:00:02"
-    )
-
-    h2.cmd(
-        "arp -s 10.0.0.1 00:00:00:00:00:01"
-    )
-
-    # -------------------------------
-    # Initial Path A
-    #
-    # h1 -> s1 -> s2 -> s4 -> h2
-    # -------------------------------
-
-    path_a_rules = {
-        9090: [
-            "table_add MyIngress.ipv4_lpm MyIngress.ipv4_forward 10.0.0.2/32 => 2",
-            "table_add MyIngress.ipv4_lpm MyIngress.ipv4_forward 10.0.0.1/32 => 1",
-        ],
-
-        9091: [
-            "table_add MyIngress.ipv4_lpm MyIngress.ipv4_forward 10.0.0.2/32 => 2",
-            "table_add MyIngress.ipv4_lpm MyIngress.ipv4_forward 10.0.0.1/32 => 1",
-        ],
-
-        9093: [
-            "table_add MyIngress.ipv4_lpm MyIngress.ipv4_forward 10.0.0.2/32 => 3",
-            "table_add MyIngress.ipv4_lpm MyIngress.ipv4_forward 10.0.0.1/32 => 1",
-        ],
-    }
-
-    for thrift_port, rules in path_a_rules.items():
-
-        switch_number = thrift_port - 9089
-        switch = net.get(f"s{switch_number}")
-
-        for rule in rules:
-            result = switch.cmd(
-                f'echo "{rule}" | '
-                f'simple_switch_CLI --thrift-port {thrift_port}'
-            )
-
-            print(result)
-
-    # Prepare Path B switches
-    path_b_rules = {
-        9092: [
-            "table_add MyIngress.ipv4_lpm MyIngress.ipv4_forward 10.0.0.2/32 => 2",
-            "table_add MyIngress.ipv4_lpm MyIngress.ipv4_forward 10.0.0.1/32 => 1",
-        ]
-    }
-
-    switch = net.get("s3")
-
-    for rule in path_b_rules[9092]:
-        result = switch.cmd(
-            f'echo "{rule}" | '
-            'simple_switch_CLI --thrift-port 9092'
+        h1.cmd(
+            "arp -s 10.0.0.2 00:00:00:00:00:02"
         )
 
-        print(result)
+        h2.cmd(
+            "arp -s 10.0.0.1 00:00:00:00:00:01"
+        )
 
-    print()
-    print("*** MTD topology started.")
-    print("*** Initial Path A:")
-    print("*** h1 -> s1 -> s2 -> s4 -> h2")
-    print("*** Path B:")
-    print("*** h1 -> s1 -> s3 -> s4 -> h2")
+        h1.cmd("arp -s 10.0.0.3 00:00:00:00:00:03")
+        h3.cmd("arp -s 10.0.0.1 00:00:00:00:00:01")
 
-    CLI(net)
+        # -------------------------------
+        # Initial Path A
+        #
+        # h1 -> s1 -> s2 -> s4 -> h2
+        # -------------------------------
 
-    net.stop()
+        path_a_rules = {
+            9090: [
+                "table_add MyIngress.ipv4_lpm MyIngress.ipv4_forward 10.0.0.3/32 => 4",
+                "table_add MyIngress.ipv4_lpm MyIngress.ipv4_forward 10.0.0.2/32 => 2",
+                "table_add MyIngress.ipv4_lpm MyIngress.ipv4_forward 10.0.0.1/32 => 1",
+            ],
+
+            9091: [
+                "table_add MyIngress.ipv4_lpm MyIngress.ipv4_forward 10.0.0.2/32 => 2",
+                "table_add MyIngress.ipv4_lpm MyIngress.ipv4_forward 10.0.0.1/32 => 1",
+            ],
+
+            9093: [
+                "table_add MyIngress.ipv4_lpm MyIngress.ipv4_forward 10.0.0.2/32 => 3",
+                "table_add MyIngress.ipv4_lpm MyIngress.ipv4_forward 10.0.0.1/32 => 1",
+            ],
+        }
+
+        for thrift_port, rules in path_a_rules.items():
+            for rule in rules:
+                push_rule(thrift_port, rule)
+
+        # Prepare Path B switches
+        path_b_rules = {
+            9092: [
+                "table_add MyIngress.ipv4_lpm MyIngress.ipv4_forward 10.0.0.2/32 => 2",
+                "table_add MyIngress.ipv4_lpm MyIngress.ipv4_forward 10.0.0.1/32 => 1",
+            ]
+        }
+
+        for rule in path_b_rules[9092]:
+            push_rule(9092, rule)
+
+        print()
+        print("*** MTD topology started.")
+        print("*** Initial Path A:")
+        print("*** h1 -> s1 -> s2 -> s4 -> h2")
+        print("*** Path B:")
+        print("*** h1 -> s1 -> s3 -> s4 -> h2")
+
+        configure_honeypot(net)
+        CLI(net)
+    finally:
+        try:
+            stop_honeypot(net.get("h3"))
+        finally:
+            net.stop()
